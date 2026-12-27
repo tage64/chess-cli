@@ -15,6 +15,7 @@ import progressbar
 import pyperclip
 
 from .base import CommandFailure, GameHandle
+from .fast_move_input import parse_move
 from .game_utils import GameUtils
 from .repl import argparse_command, command
 from .utils import (
@@ -73,7 +74,7 @@ class GameCmds(GameUtils):
 
         for move_text in args.moves:
             try:
-                move: chess.Move = self.game_node.board().parse_san(move_text)
+                move = parse_move(self.game_node.board(), move_text)
             except ValueError:
                 self.poutput(f"Error: Illegal move: {move_text}")
                 break
