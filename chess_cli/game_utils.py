@@ -260,14 +260,17 @@ class GameUtils(Base):
                         self.game_node = parent
                     parent.variations = parent.variations[:i] + parent.variations[i + 1 :]
 
-    async def set_position(self, board: chess.Board, may_remove_ep: bool = False) -> None:
-        """Delete the current game and set the starting position.
+    async def set_position(
+        self, board: chess.Board, may_remove_ep: bool = False, *, new_game: bool = False
+    ) -> bool:
+        """Set the starting position, returning False if the user declines a repair.
 
         :param may_remove_ep: Remove en-passant square if that's what's needed
                               to make the position valid.
+        :param new_game: Append a game only after the position has been validated.
         """
-        if board == self.game_node.board():
-            return
+        if not new_game and board == self.game_node.board():
+            return True
         board.fullmove_number = 1
         status = board.status()
         if status != chess.STATUS_VALID:
@@ -278,8 +281,7 @@ class GameUtils(Base):
             ):
                 print(f"Clearing en-passant square at {chess.square_name(board.ep_square)}")
                 board.ep_square = None
-                await self.set_position(board)
-                return
+                return await self.set_position(board, new_game=new_game)
             print("The position will become invalid:")
             if status & chess.STATUS_BAD_CASTLING_RIGHTS:
                 # Try if we can remove some castling rights:
@@ -312,10 +314,9 @@ class GameUtils(Base):
                         ans: bool = await self.yes_no_dialog("Do you want to do that?")
                         if ans:
                             print("The castling rights has been updated.")
-                            await self.set_position(board)
-                        else:
-                            print("Ok, nothing was changed.")
-                        return
+                            return await self.set_position(board, new_game=new_game)
+                        print("Ok, nothing was changed.")
+                        return False
             status_descriptions: dict[int, str] = {
                 chess.STATUS_NO_WHITE_KING: "No white king",
                 chess.STATUS_NO_BLACK_KING: "No black king",
@@ -339,7 +340,9 @@ class GameUtils(Base):
                 if status & status_code:
                     print(f"- {description}")
             raise CommandFailure("The position is not changed.")
-        if self.game_node.parent is not None or self.game_node.variations:
+        if new_game:
+            self.add_new_game()
+        elif self.game_node.parent is not None or self.game_node.variations:
             ans: bool = await self.yes_no_dialog(
                 "Changing the position will delete all moves in the game  "
                 "and set the new position as start. Do you want to continue?"
@@ -349,3 +352,4 @@ class GameUtils(Base):
         self.game_node = self.game_node.game()
         self.game_node.variations = []
         self.game_node.setup(board)
+        return True
