@@ -518,19 +518,24 @@ class GameCmds(GameUtils):
                 raise CommandFailure("You cannot both specify `--dialog` and a file name.")
             self.load_games_from_file(args.file)
         elif args.clipboard:
-            clip: str = pyperclip.paste()
+            clip: str = pyperclip.paste().strip()
             if not clip:
                 raise CommandFailure("The clipboard is empty.")
             try:
                 # Try to parse as FEN:
                 board = chess.Board(clip)
-            except ValueError:
+            except ValueError as ex:
+                # The permissive PGN reader treats a malformed FEN as an empty game.
+                # Look only at the first field: headers and comments may contain a FEN,
+                # and a PGN draw marker (1/2-1/2) contains two slashes.
+                first = clip.split(maxsplit=1)[0]
+                if not first.startswith(("[", "{", ";", "%")) and first.count("/") > 2:
+                    raise CommandFailure(f"Invalid FEN on the clipboard: {ex}") from ex
                 print("Reading clipboard as PGN.")
                 self.load_games_from_pgn_str(clip)
             else:
-                print("Successfully read clipboard as FEN, which is set to the starting position.")
-                self.add_new_game()
-                await self.set_position(board)
+                if await self.set_position(board, new_game=True):
+                    print("Successfully loaded the clipboard FEN as a new game.")
         elif tkinter is not None:
             print('Showing an "Open dialog" to select a file.')
             print(

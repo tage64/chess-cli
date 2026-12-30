@@ -195,6 +195,10 @@ You can also load a FEN or game from the clipboard with the `-c` flag:
 start: load -c
 ```
 
+Loading a FEN from the clipboard adds a new game. If the position is invalid or you decline
+a suggested repair, the current game and the list of open games are left unchanged.
+Loading a PGN still replaces the list of games.
+
 #### Save
 
 The `save` command saves the current game. If the current game is not loaded from a file and the
